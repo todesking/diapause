@@ -6,6 +6,8 @@ pub struct Rng(u64);
 impl Rng {
     pub fn new(seed: u64) -> Self {
         let mut r = Rng(seed);
+        // Warm up: discard the first outputs so small/adjacent seeds
+        // decorrelate.
         r.next();
         r.next();
         r

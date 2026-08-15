@@ -362,8 +362,9 @@ pub enum Stmt {
     /// `break 'lN expr;` — targets a `ValueLoop` label.
     BreakValue(usize, Expr),
     Continue(usize),
-    /// `continue;` — targets the nearest enclosing loop (labeled
-    /// blocks are skipped by an unlabeled continue).
+    /// `continue;` — targets the nearest enclosing loop. Only emitted
+    /// where that loop is also the innermost labeled construct
+    /// (crossing a labeled block would be E0695).
     ContinueBare,
     Return(RetExpr),
     /// `let mut name: u32 = if cond { ..; then_e } else { ..; else_e };`

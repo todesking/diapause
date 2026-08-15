@@ -2,7 +2,9 @@
 //!
 //! Only statements that transitively contain `yield_!` are expanded into
 //! CFG structure; every other statement — control flow included — is kept
-//! as an opaque statement inside a basic block.
+//! as an opaque statement inside a basic block. Statement-position
+//! `break`/`continue`/`return` are the exception: they always lower to
+//! terminators.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -2006,7 +2008,7 @@ impl Lowerer {
             |lw, header| {
                 let body = lw.new_block(false);
                 let exit = lw.new_block(false);
-                // The `next()` call consumes the iterator at the header.
+                // The header's `next()` call is a use of the iterator.
                 lw.blocks[header].uses.insert(iter_id);
                 lw.set_terminator(
                     header,

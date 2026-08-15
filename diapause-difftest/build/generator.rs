@@ -93,7 +93,8 @@ struct LoopLabel {
     /// Labels of `ValueLoop`s: breaks targeting them carry a value.
     value: bool,
     /// Labels of `LabeledBlock`s: only plain `break` may target them,
-    /// and an unlabeled `continue` skips them.
+    /// and a bare `continue` must not be emitted while one is
+    /// innermost (crossing it would be E0695).
     block: bool,
 }
 
@@ -329,6 +330,7 @@ impl<'a> Gen<'a> {
                 break;
             }
             stmts.push(self.gen_stmt(budget));
+            // Nested blocks stop sooner, keeping bodies top-heavy.
             let stop_num = if self.depth == 0 { 1 } else { 2 };
             if self.rng.chance(stop_num, 5) {
                 break;
@@ -594,7 +596,7 @@ impl<'a> Gen<'a> {
                     arg,
                 }
             }
-            _ => self.gen_labeled_block(budget),
+            _ => self.gen_labeled_block(budget), // kind 26
         }
     }
 

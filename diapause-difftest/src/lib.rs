@@ -16,8 +16,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 /// The yield values and completion value of one full run. `R` is the
-/// coroutine's return type (`u32`, or `Option<u32>` for bodies that
-/// exercise the `?` operator).
+/// coroutine's return type — one per generated flavor: `u32`,
+/// `Option<u32>`, `Result<u32, Err1>`, or `()`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trace<R> {
     pub yields: Vec<u32>,

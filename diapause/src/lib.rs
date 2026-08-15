@@ -6,7 +6,7 @@
 //! a state machine implementing the [`Coroutine`] trait. Suspension
 //! points are written as `yield_!(expr)`; the body is analyzed as a
 //! control-flow graph and rewritten at compile time — no `async`, no
-//! allocation, no unsafe code.
+//! allocation (opt-in boxed delegation aside), no unsafe code.
 //!
 //! ```
 //! use diapause::{Coroutine, CoroutineState};
@@ -48,8 +48,10 @@
 //! resumed — nested delegation states included.
 //!
 //! The macro never sees rustc's type information and works purely
-//! syntactically, which imposes rules on the body: `yield_!` is
-//! statement-position only, variables held across a suspension point
+//! syntactically, which imposes rules on the body: `yield_!` is allowed
+//! as a statement, a `let` initializer, or in expression positions it
+//! can be hoisted out of (nothing effectful may be evaluated before it
+//! in the same statement), variables held across a suspension point
 //! need syntactically determinable types, and only direct borrows may
 //! cross a yield. See [`macro@coroutine`] for the full constraint list
 //! with workarounds.

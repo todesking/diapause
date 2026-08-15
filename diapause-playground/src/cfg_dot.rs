@@ -249,7 +249,6 @@ fn collapse(pretty: &str) -> String {
     out
 }
 
-/// Elides `s` past [`MAX_LINE_CHARS`].
 fn elide(s: String) -> String {
     let mut chars = s.chars();
     let head: String = chars.by_ref().take(MAX_LINE_CHARS).collect();

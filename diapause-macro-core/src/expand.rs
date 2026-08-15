@@ -155,8 +155,9 @@ impl Prepared {
 
         // Expression-position yields with a pure evaluation prefix become
         // `let __tmpN = yield_!(..);` statements, so lowering only sees the
-        // native statement forms. Runs first: `?` must still be visible as
-        // `Expr::Try` (an effect ending the prefix).
+        // native statement forms. Runs before the early-exit rewrite: `?`
+        // must still be visible as `Expr::Try` (an effect ending the
+        // prefix).
         let mut body = (*item.block).clone();
         // A `?` applied directly to a delegation macro splits into
         // binding the completion value first; runs before the passes
@@ -376,6 +377,8 @@ impl Prepared {
                 /// generated from: an FNV-1a hash of the attribute
                 /// arguments, signature, and body tokens. Editing the
                 /// coroutine changes it; comments and formatting do not.
+                /// With a manual `fingerprint = "tag"` attribute argument,
+                /// this is the hash of the tag string instead.
                 pub const FINGERPRINT: u64 = #fingerprint;
 
                 #drive_fn
@@ -387,10 +390,9 @@ impl Prepared {
 
 // === Codegen assembly ===
 //
-// `expand` above parses and validates the source item, then hands off to
-// the three pieces below: the `State` enum (`build_state_enum`),
-// `resume()`'s dispatch (`build_resume_dispatch`), and `__drive`
-// (`build_drive_fn`).
+// `Prepared::codegen` above hands off to the builders below, one per
+// generated piece (the `State` enum, `resume()`'s dispatch, `__drive`,
+// ...).
 
 /// The pieces of the parsed item that the codegen-assembly functions below
 /// need but none of them owns.
@@ -578,8 +580,6 @@ fn range_inclusive_iter_def(derive_attrs: &[&syn::Attribute]) -> TokenStream {
 /// Builds `resume()`'s body: the pre-`__drive` state check, dispatched on
 /// whether the coroutine ever suspends (`has_yields`).
 fn build_resume_dispatch(cx: &ExpandCtx, has_yields: bool) -> TokenStream {
-    // resume() permits only suspension variants; internal variants are
-    // reachable only through forged states (serde etc.).
     let s_idents = cx.suspension_idents();
     let invalid_arm = cx
         .has_internal_variants()
@@ -948,8 +948,8 @@ impl Codegen<'_> {
     }
 
     fn state_value(&self, b: BlockId) -> TokenStream {
-        // `edge` only calls this for non-inline targets, and `Yield`'s
-        // `next` is always a resume point (never inline).
+        // `edge` only calls this for non-inline targets; `Yield`'s `next`
+        // and opaque-jump `Goto` targets are always non-inline blocks.
         let v = self
             .analysis
             .variant(b)

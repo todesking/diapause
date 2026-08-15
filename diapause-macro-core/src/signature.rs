@@ -12,7 +12,7 @@ use crate::analyze_cfg::ArgInfo;
 use crate::lower::{ErrorSink, collect_token_idents};
 
 /// A function argument. Carries the `ident` needed to emit code, unlike
-/// `analyze_cfg::ArgInfo`, which drops it because that crate identifies
+/// `analyze_cfg::ArgInfo`, which drops it because that pass identifies
 /// arguments by `BindingId` instead. A non-simple-identifier pattern is
 /// replaced by a fresh `__argN` ident (which is what the state stores)
 /// and kept in `pattern`; the body then destructures it via a

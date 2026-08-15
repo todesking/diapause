@@ -32,6 +32,10 @@
 //!   borrows), reborrows are rebuilt from names available in the arm,
 //!   and no transition (terminator edge or opaque jump) would capture a
 //!   same-named shadowing binding instead of the live one it moves.
+//! - **In-place plans**: each plan targets a resume-point variant, its
+//!   region is jump-free and closed (every yield inside re-enters the
+//!   plan's variant), and the stored bindings are live at the plan
+//!   block's entry.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -611,6 +615,8 @@ impl Validator<'_> {
         let chain = |c: BlockId| -> Vec<BlockId> {
             let mut v = vec![c];
             let mut cur = c;
+            // `v.len() <= n` bounds a cycle in a malformed CFG: earlier
+            // checks report it, but this walk must still terminate.
             while self.cfg.blocks[cur].inline && term_pred[cur] != usize::MAX && v.len() <= n {
                 cur = term_pred[cur];
                 v.push(cur);

@@ -20,7 +20,7 @@ use crate::lower::{
 };
 
 /// Signature-level information about one function argument, parallel to
-/// `BindingId(0)..BindingId(args.len())`. Built from `expand::ArgVar` (via
+/// `BindingId(0)..BindingId(args.len())`. Built from `signature::ArgVar` (via
 /// its `From` impl), minus the `ident`, since arguments are identified by
 /// position here rather than by name.
 #[derive(Debug)]
@@ -626,7 +626,9 @@ impl Context<'_> {
         let iter_heads = iter_body_heads(cfg);
         for c in 0..n {
             // The inline chain whose emitted arm ends with c's
-            // transfers, root first (= textual order of the arm).
+            // transfers, root first (= textual order of the arm). The
+            // `<= n` bound is defensive; inline chains cannot cycle
+            // (see `region_roots`).
             let mut chain = vec![c];
             while cfg.blocks[*chain.last().unwrap()].inline && chain.len() <= n {
                 let p = term_pred[*chain.last().unwrap()];
@@ -663,7 +665,9 @@ impl Context<'_> {
                         continue;
                     };
                     // A missing marker cannot happen (codegen would drop
-                    // the jump); statement 0 errs toward acceptance.
+                    // the jump); the fallback index 0 treats the jump as
+                    // firing before every `let` in its block, erring
+                    // toward acceptance.
                     let m = markers.get(&k).copied().unwrap_or(0);
                     self.check_transfer_edge(
                         target,
@@ -1187,7 +1191,6 @@ fn in_place_plan(
     })
 }
 
-/// Whether a pattern binds at least one identifier.
 fn pat_binds_anything(pat: &syn::Pat) -> bool {
     let mut c = PatBindingCollector::default();
     c.visit_pat(pat);

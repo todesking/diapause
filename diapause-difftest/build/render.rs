@@ -32,7 +32,6 @@ pub fn render_case(idx: usize, case: &Case) -> String {
         // Fully qualified: the coroutine attribute moves the body into a
         // generated module, so bare imported names would not resolve.
         Flavor::ResultU32 => " -> Result<u32, diapause_difftest::Err1>",
-        // The unit return type is either spelled out or elided entirely.
         Flavor::Unit => {
             if case.explicit_unit {
                 " -> ()"
@@ -176,9 +175,6 @@ fn render_body(body: &Body, level: usize, ctx: Ctx) -> String {
             render_block(&mut out, body, level + 1, ctx);
             out.push_str(&format!("{i}}}\n"));
         }
-        // Trailing delegation: the coroutine world delegates with
-        // `yield_all!`, the reference world calls the sub-case's
-        // reference function; either way the result is the tail value.
         Tail::Delegate {
             sub_case,
             sub_shape,
@@ -562,7 +558,6 @@ fn render_stmt(out: &mut String, s: &Stmt, l: usize, ctx: Ctx) {
         Stmt::ContinueBare => {
             out.push_str(&format!("{i}continue;\n"));
         }
-        // A unit return renders as the bare `return;` form.
         Stmt::Return(RetExpr::Unit) => {
             out.push_str(&format!("{i}return;\n"));
         }

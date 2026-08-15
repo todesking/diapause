@@ -22,8 +22,9 @@ use proc_macro::TokenStream;
 /// - a starter fn with the same name, visibility, and arguments that
 ///   returns the initial state (`foo::State`) without running any code;
 /// - a module named after the function containing the `State` enum
-///   (`Start`, one variant per suspension point, `Done`, and a
-///   `Poisoned` placeholder) and its `Coroutine` implementation.
+///   (`Start`, a variant per suspension point plus internal join
+///   blocks, `Done`, and a `Poisoned` placeholder) and its `Coroutine`
+///   implementation.
 ///
 /// Attribute arguments `yield = Type` and `resume = Type` set the
 /// yielded and resume-argument types; both default to `()`. The

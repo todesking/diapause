@@ -52,7 +52,9 @@ struct Hoister {
     prefix: Vec<syn::Stmt>,
     /// Whether everything evaluated so far in the current statement is
     /// a path, a literal, or a hoisted yield. Monotone within a
-    /// statement: once false, nothing hoists.
+    /// statement's top-level walk (once false, nothing hoists); `hoist`
+    /// saves/restores it around a yield's value, whose effects move
+    /// with the yield.
     pure: bool,
 }
 

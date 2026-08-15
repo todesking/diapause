@@ -16,8 +16,6 @@
 use std::fs;
 use std::path::PathBuf;
 
-/// Resolves the Cargo target directory: `CARGO_TARGET_DIR` when set,
-/// otherwise the workspace-relative `target/`.
 fn target_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("CARGO_TARGET_DIR") {
         return PathBuf::from(dir);
