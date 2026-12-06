@@ -282,6 +282,61 @@ fn inclusive_range_round_trips_at_every_suspension() {
     assert_eq!(step, CoroutineState::Complete(3));
 }
 
+// Heads typed as `RangeInclusive` without an `a..=b` literal at the
+// loop take the wrapper too. Unwrapped, the round trip after the final
+// element re-yields it forever on older std, and at the type's maximum
+// restarts from 0 on newer std (whose exhausted `start` wraps around).
+
+#[diapause::coroutine(yield = u32)]
+#[derive(Serialize, Deserialize)]
+fn inclusive_arg(r: std::ops::RangeInclusive<u32>) {
+    for i in r {
+        yield_!(i);
+    }
+}
+
+#[diapause::coroutine(yield = u8)]
+#[derive(Serialize, Deserialize)]
+fn inclusive_annotated(n: u8) {
+    let r: core::ops::RangeInclusive<u8> = n..=u8::MAX;
+    for i in r {
+        yield_!(i);
+    }
+}
+
+fn yields_with_round_trips<Y, C>(mut c: C) -> Vec<Y>
+where
+    C: Coroutine<(), Yield = Y, Return = ()> + Serialize + for<'de> Deserialize<'de>,
+{
+    let mut step = c.start();
+    let mut yields = Vec::new();
+    while let CoroutineState::Yielded(v) = step {
+        yields.push(v);
+        assert!(yields.len() <= 8, "runaway iteration");
+        let json = serde_json::to_string(&c).unwrap();
+        c = serde_json::from_str(&json).unwrap();
+        step = c.resume(());
+    }
+    yields
+}
+
+#[test]
+fn inclusive_range_argument_round_trips_at_every_suspension() {
+    assert_eq!(yields_with_round_trips(inclusive_arg(0..=1)), [0, 1]);
+    assert_eq!(
+        yields_with_round_trips(inclusive_arg(u32::MAX - 1..=u32::MAX)),
+        [u32::MAX - 1, u32::MAX]
+    );
+}
+
+#[test]
+fn annotated_inclusive_range_round_trips_at_every_suspension() {
+    assert_eq!(
+        yields_with_round_trips(inclusive_annotated(254)),
+        [254, 255]
+    );
+}
+
 #[test]
 fn serialized_inclusive_iterator_exposes_exhaustion() {
     let mut c = inclusive_sum(1);

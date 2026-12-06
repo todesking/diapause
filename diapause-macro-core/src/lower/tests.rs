@@ -785,6 +785,63 @@ fn moved_inclusive_range_head_is_wrapped_too() {
 }
 
 #[test]
+fn annotated_inclusive_range_head_is_wrapped() {
+    let block: syn::Block = parse_quote!({
+        let r: core::ops::RangeInclusive<u32> = make();
+        for i in r {
+            yield_!(i);
+        }
+    });
+    let cfg = lower_args(&[], &block);
+    let it = binding(&cfg, "__iter0");
+    assert!(matches!(
+        &cfg.bindings[it.0].ty,
+        TySource::RangeInclusiveIter(inner) if matches!(**inner, TySource::Moved(_))
+    ));
+    let expected: syn::Stmt = parse_quote! {
+        let mut __iter0 = __RangeInclusiveIter::new(r);
+    };
+    assert_eq!(cfg.blocks[0].stmts[1], expected);
+}
+
+#[test]
+fn inclusive_range_argument_head_is_wrapped() {
+    let block: syn::Block = parse_quote!({
+        for i in r {
+            yield_!(i);
+        }
+    });
+    let r = syn::Ident::new("r", proc_macro2::Span::call_site());
+    let cfg = lower(&[(r, Some(parse_quote!(RangeInclusive<u32>)))], &[], &block).unwrap();
+    let expected: syn::Stmt = parse_quote! {
+        let mut __iter0 = __RangeInclusiveIter::new(r);
+    };
+    assert_eq!(cfg.blocks[0].stmts[0], expected);
+}
+
+#[test]
+fn foreign_range_inclusive_named_type_is_not_wrapped() {
+    for ty in [
+        quote::quote!(my::RangeInclusive<u32>),
+        quote::quote!(::ops::RangeInclusive<u32>),
+        quote::quote!(RangeInclusive<u32, u32>),
+    ] {
+        let block: syn::Block = parse_quote!({
+            let r: #ty = make();
+            for i in r {
+                yield_!(i);
+            }
+        });
+        let cfg = lower_args(&[], &block);
+        let it = binding(&cfg, "__iter0");
+        assert!(
+            matches!(&cfg.bindings[it.0].ty, TySource::IntoIter(_)),
+            "{ty}"
+        );
+    }
+}
+
+#[test]
 fn for_break_and_continue_target_exit_and_header() {
     let block: syn::Block = parse_quote!({
         for i in 0u32..3 {
@@ -1586,7 +1643,7 @@ fn for_over_a_borrowed_argument_is_allowed() {
             yield_!(1);
         }
     });
-    let idents = [syn::Ident::new("xs", proc_macro2::Span::call_site())];
+    let idents = [(syn::Ident::new("xs", proc_macro2::Span::call_site()), None)];
     assert!(lower(&idents, &[], &block).is_ok());
 }
 
@@ -2282,12 +2339,7 @@ fn arg_patterns_destructure_at_entry() {
     });
     let source = syn::Ident::new("__arg0", proc_macro2::Span::call_site());
     let pat: syn::Pat = parse_quote!((a, mut b));
-    let cfg = lower(
-        std::slice::from_ref(&source),
-        &[(pat, source.clone())],
-        &block,
-    )
-    .unwrap();
+    let cfg = lower(&[(source.clone(), None)], &[(pat, source.clone())], &block).unwrap();
     let expected: syn::Stmt = parse_quote!(let (a, mut b) = __arg0;);
     assert_eq!(cfg.blocks[cfg.entry].stmts[0], expected);
     let a = binding(&cfg, "a");
@@ -2310,6 +2362,11 @@ fn duplicate_arg_pattern_binding_is_rejected() {
     let a = syn::Ident::new("a", proc_macro2::Span::call_site());
     let source = syn::Ident::new("__arg1", proc_macro2::Span::call_site());
     let pat: syn::Pat = parse_quote!((a, b));
-    let err = lower(&[a, source.clone()], &[(pat, source)], &block).unwrap_err();
+    let err = lower(
+        &[(a, None), (source.clone(), None)],
+        &[(pat, source)],
+        &block,
+    )
+    .unwrap_err();
     assert!(err.to_string().contains("bound more than once"));
 }

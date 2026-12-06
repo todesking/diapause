@@ -194,10 +194,14 @@ impl Prepared {
         lower::lower_unsimplified(&arg_idents, &arg_pats, &self.body)
     }
 
-    /// The argument names and destructuring patterns lowering starts from.
-    #[allow(clippy::type_complexity)]
-    fn lower_inputs(&self) -> (Vec<syn::Ident>, Vec<(syn::Pat, syn::Ident)>) {
-        let arg_idents = self.args.iter().map(|a| a.ident.clone()).collect();
+    /// The arguments (names and types) and destructuring patterns
+    /// lowering starts from.
+    fn lower_inputs(&self) -> (Vec<lower::LowerArg>, Vec<(syn::Pat, syn::Ident)>) {
+        let arg_idents = self
+            .args
+            .iter()
+            .map(|a| (a.ident.clone(), Some(a.ty.clone())))
+            .collect();
         let arg_pats = self
             .args
             .iter()

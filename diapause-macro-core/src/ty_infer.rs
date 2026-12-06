@@ -77,6 +77,43 @@ pub(crate) fn strip_parens(expr: &syn::Expr) -> &syn::Expr {
     expr
 }
 
+/// The endpoint type `T` of a type spelled `RangeInclusive<T>`,
+/// `ops::RangeInclusive<T>`, or `[::]core::ops::` / `[::]std::ops::`
+/// `RangeInclusive<T>`. Other prefixes are left alone: they may name an
+/// unrelated type of the same name.
+pub(crate) fn range_inclusive_item(ty: &syn::Type) -> Option<&syn::Type> {
+    let syn::Type::Path(p) = ty else { return None };
+    if p.qself.is_some() {
+        return None;
+    }
+    let segs: Vec<&syn::PathSegment> = p.path.segments.iter().collect();
+    let (last, prefix) = segs.split_last()?;
+    if last.ident != "RangeInclusive" {
+        return None;
+    }
+    let prefix: Option<Vec<String>> = prefix
+        .iter()
+        .map(|s| s.arguments.is_none().then(|| s.ident.to_string()))
+        .collect();
+    let rooted = p.path.leading_colon.is_some();
+    let prefix_ok = match prefix?.as_slice() {
+        [] => !rooted,
+        [ops] => ops == "ops" && !rooted,
+        [root, ops] => (root == "core" || root == "std") && ops == "ops",
+        _ => false,
+    };
+    if !prefix_ok {
+        return None;
+    }
+    let syn::PathArguments::AngleBracketed(args) = &last.arguments else {
+        return None;
+    };
+    match args.args.first() {
+        Some(syn::GenericArgument::Type(t)) if args.args.len() == 1 => Some(t),
+        _ => None,
+    }
+}
+
 /// The manifest type of a literal: an explicit suffix (`123u8`, `1.5f32`)
 /// or an unambiguous literal kind (`true`, `'c'`, `b'x'`). Unsuffixed
 /// numeric literals are NOT given the i32/f64 default: the actual type

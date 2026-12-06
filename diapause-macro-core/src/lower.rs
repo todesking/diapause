@@ -15,7 +15,7 @@ use crate::cfg::{
     Binding, BindingId, BindingKind, Block, BlockId, BorrowSource, Cfg, MatchArm, OpaqueJump,
     ResumeBinding, Terminator, TySource, simplify,
 };
-use crate::ty_infer::strip_parens;
+use crate::ty_infer::{range_inclusive_item, strip_parens};
 
 mod opaque;
 #[cfg(test)]
@@ -91,14 +91,18 @@ impl ErrorSink {
     }
 }
 
+/// A function argument as `lower` takes it: its name and, when known,
+/// its signature type.
+pub type LowerArg = (syn::Ident, Option<syn::Type>);
+
 /// Lowers a coroutine body to a simplified CFG. `args` are the function
-/// argument names; they become `BindingId(0)..` and are in scope from
-/// the entry block without being defined by it. `arg_pats` are the
+/// arguments; they become `BindingId(0)..` and are in scope from the
+/// entry block without being defined by it. `arg_pats` are the
 /// destructuring patterns of non-simple-identifier arguments, each
 /// paired with the fresh argument ident holding its value; they become
 /// `let <pat> = <ident>;` statements at the top of the entry block.
 pub fn lower(
-    args: &[syn::Ident],
+    args: &[LowerArg],
     arg_pats: &[(syn::Pat, syn::Ident)],
     body: &syn::Block,
 ) -> syn::Result<Cfg> {
@@ -111,7 +115,7 @@ pub fn lower(
 /// as the lowering built it (no goto-chain merging, no inlining). Used
 /// by `expand_debug` to snapshot the pre-simplification CFG.
 pub fn lower_unsimplified(
-    args: &[syn::Ident],
+    args: &[LowerArg],
     arg_pats: &[(syn::Pat, syn::Ident)],
     body: &syn::Block,
 ) -> syn::Result<Cfg> {
@@ -284,7 +288,7 @@ pub(crate) struct Lowerer {
 }
 
 impl Lowerer {
-    fn new(args: &[syn::Ident]) -> Self {
+    fn new(args: &[LowerArg]) -> Self {
         let mut lw = Lowerer {
             blocks: Vec::new(),
             bindings: Vec::new(),
@@ -298,13 +302,13 @@ impl Lowerer {
             yield_all_depth: 0,
             pending_boxed_delegate: None,
         };
-        for arg in args {
+        for (arg, ty) in args {
             let id = BindingId(lw.bindings.len());
             lw.bindings.push(Binding {
                 ident: arg.clone(),
                 mutability: None,
                 kind: BindingKind::Arg,
-                ty: TySource::Unknown,
+                ty: ty.clone().map_or(TySource::Unknown, TySource::Known),
                 borrow: BorrowSource::NotABorrow,
                 def_stmt: None,
             });
@@ -1969,10 +1973,11 @@ impl Lowerer {
     /// `IterNext` terminator. The iterator is stored in the state with
     /// the concrete type `<T as IntoIterator>::IntoIter`, so `T` (the
     /// type of EXPR) must be syntactically known when the loop crosses
-    /// a suspension point. Exception: an `a..=b` head is stored as the
-    /// generated `__RangeInclusiveIter` wrapper instead of
-    /// `RangeInclusive`, whose serde impl drops the internal exhaustion
-    /// flag (see `expand::range_inclusive_iter_def`).
+    /// a suspension point. Exception: a head syntactically known to be a
+    /// `RangeInclusive` (an `a..=b` literal, or a binding or argument
+    /// typed as one) is stored as the generated `__RangeInclusiveIter`
+    /// wrapper instead, since `RangeInclusive`'s serde impl drops the
+    /// internal exhaustion flag (see `expand::range_inclusive_iter_def`).
     fn lower_for(&mut self, ef: &syn::ExprForLoop) {
         self.check_no_yield(&ef.expr, ERR_FOR_HEAD);
         self.check_for_local_borrow(&ef.expr);
@@ -2038,14 +2043,15 @@ impl Lowerer {
         );
     }
 
-    /// Whether the source is an `a..=b` range expression the macro
-    /// itself typed as `RangeInclusive`, followed through `let y = x;`
-    /// moves. Only these heads are wrapped: a user-annotated
-    /// `RangeInclusive` type is taken at face value, like any other
-    /// annotation.
+    /// Whether the source is syntactically a `RangeInclusive`: an
+    /// `a..=b` expression, or a type annotation / argument type spelled
+    /// as one (see `range_inclusive_item`), followed through `let y = x;`
+    /// moves. Heads whose type is not visible in the syntax (e.g. a
+    /// function call's result) are not detected.
     fn is_inclusive_range(&self, src: &TySource) -> bool {
         match src {
             TySource::Range { inclusive, .. } => *inclusive,
+            TySource::Known(ty) => range_inclusive_item(ty).is_some(),
             TySource::Moved(id) => self.is_inclusive_range(&self.bindings[id.0].ty),
             _ => false,
         }

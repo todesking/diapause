@@ -19,6 +19,15 @@ versioned and released together; this changelog covers all three.
   `status() == Done` and `is_done() == true` and would conclude that the
   coroutine had completed and returned a value. The generated `State`
   enum of a yieldless coroutine gains a `Poisoned` variant.
+- A `for` loop over a `RangeInclusive` that is not written as an
+  `a..=b` literal at the loop (an argument or a binding whose type is
+  spelled `RangeInclusive<T>`, `core::ops::RangeInclusive<T>`, etc.)
+  now stores its iterator in the exhaustion-preserving wrapper, like
+  literal heads already did. Previously a state serialized right after
+  the final element re-yielded that element forever after the round
+  trip on older std, and at the type's maximum restarted from 0 on
+  newer std. The state field type of such loops changes, so previously
+  persisted states of them no longer deserialize.
 
 ## [0.2.0] - 2026-08-04
 

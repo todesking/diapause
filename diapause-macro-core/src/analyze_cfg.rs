@@ -18,6 +18,7 @@ use crate::cfg::{
 use crate::lower::{
     ErrorSink, PatBindingCollector, UseCollector, collect_markers, collect_token_idents,
 };
+use crate::ty_infer::range_inclusive_item;
 
 /// Signature-level information about one function argument, parallel to
 /// `BindingId(0)..BindingId(args.len())`. Built from `signature::ArgVar` (via
@@ -822,10 +823,10 @@ impl Context<'_> {
                 Some(syn::parse_quote!(<#t as ::core::iter::IntoIterator>::IntoIter))
             }
             TySource::RangeInclusiveIter(inner) => {
-                // Lowering only wraps heads it typed as `RangeInclusive`
-                // itself, so the resolved inner type always has the
-                // `RangeInclusive<T>` shape to project the endpoint
-                // type from.
+                // Lowering only wraps heads whose syntactic type passes
+                // `range_inclusive_item`, so the resolved inner type
+                // always has the shape to project the endpoint type
+                // from.
                 let t = self.resolve_ty_source(inner)?;
                 let item = range_inclusive_item(&t)?;
                 Some(syn::parse_quote!(__RangeInclusiveIter<#item>))
@@ -899,22 +900,6 @@ fn marker_stmt_indices(stmts: &[syn::Stmt]) -> BTreeMap<usize, usize> {
         }
     }
     out
-}
-
-/// Extracts `T` from a `RangeInclusive<T>`-shaped type.
-fn range_inclusive_item(ty: &syn::Type) -> Option<&syn::Type> {
-    let syn::Type::Path(p) = ty else { return None };
-    let seg = p.path.segments.last()?;
-    if seg.ident != "RangeInclusive" {
-        return None;
-    }
-    let syn::PathArguments::AngleBracketed(args) = &seg.arguments else {
-        return None;
-    };
-    match args.args.first() {
-        Some(syn::GenericArgument::Type(t)) if args.args.len() == 1 => Some(t),
-        _ => None,
-    }
 }
 
 /// A binding whose type can't be spelled in an annotation (e.g. a match
