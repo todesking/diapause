@@ -82,8 +82,9 @@ reference leaves its state's lifetime unspecified. Both errors are
 rustc's (E0433 / E0106), both point at the callee the user wrote, and
 both are answered by the two-line form
 (`let sub: SubTy = ..; yield_all!(sub)`), which the macro's own operand
-error already spells out. Such cases still get a trybuild fixture, so
-the message a user actually sees is recorded.
+error already spells out. Such cases get a fixture under
+`diapause/tests/compile_fail_codes/` that pins only rustc's error codes
+(see Testing).
 
 ## Testing
 
@@ -91,6 +92,13 @@ the message a user actually sees is recorded.
   `diapause/tests/compile_fail/` capturing the full message and span.
   Regenerate expected output with `TRYBUILD=overwrite cargo test` after
   any wording change.
+- Rejections that come from rustc itself (type errors, borrowck, name
+  resolution in generated code) go under
+  `diapause/tests/compile_fail_codes/` instead, declaring the expected
+  set of error codes on a `// error-codes: E0277, E0433` line. rustc's
+  rendered text for these (help notes, implementor lists, gutter
+  alignment) changes between releases, so a trybuild `.stderr` would
+  break on toolchain bumps and on the MSRV; the error codes do not.
 - Unit tests assert on stable substrings of a message, not the full
   text, so rewording stays cheap; keep the asserted substring the part
   that identifies the diagnostic.

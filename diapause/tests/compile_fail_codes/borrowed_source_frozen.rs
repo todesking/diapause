@@ -1,3 +1,4 @@
+// error-codes: E0499
 use diapause::Coroutine;
 
 #[diapause::coroutine(yield = i32)]

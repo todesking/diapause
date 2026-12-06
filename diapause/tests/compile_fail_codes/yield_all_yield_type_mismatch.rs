@@ -1,3 +1,4 @@
+// error-codes: E0308
 #[diapause::coroutine(yield = String)]
 fn words() -> u32 {
     yield_!(String::from("a"));

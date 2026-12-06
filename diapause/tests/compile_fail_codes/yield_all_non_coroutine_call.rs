@@ -1,3 +1,4 @@
+// error-codes: E0277, E0433
 // A call operand derives the delegate's type from the callee path, so
 // a function that is not a coroutine leaves `make::State` unresolved.
 fn make() -> u32 {

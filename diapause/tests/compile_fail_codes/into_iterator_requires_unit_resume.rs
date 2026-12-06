@@ -1,3 +1,4 @@
+// error-codes: E0277
 // `IntoIterator` is only generated when the resume type is `()`. A
 // coroutine with a non-unit resume type has no `into_iter`, so passing it
 // to a `for` loop (or calling `.into_iter()`) is a compile error.

@@ -1,3 +1,4 @@
+// error-codes: E0106
 // The state of a coroutine taking a reference is generic over its
 // lifetime, which a call operand cannot spell: `sub::State` is stored in
 // the outer state, where an elided lifetime is not allowed. Bind the
