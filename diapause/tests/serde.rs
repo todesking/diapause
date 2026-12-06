@@ -345,10 +345,11 @@ fn serialized_inclusive_iterator_exposes_exhaustion() {
 
     // Suspended after the final element: the wrapper records the
     // exhaustion explicitly instead of relying on `RangeInclusive`'s
-    // unserialized internal flag. `start` is not checked: where std
-    // leaves it after the final element varies across toolchains.
+    // unserialized internal flag. `start` keeps the final element on
+    // every toolchain, wherever std leaves its own `start`.
     let value: serde_json::Value = serde_json::to_value(&c).unwrap();
     let it = &value["S1"]["__iter0"];
+    assert_eq!(it["start"], 1);
     assert_eq!(it["end"], 1);
     assert_eq!(it["done"], true);
 }
