@@ -604,8 +604,8 @@ impl Validator<'_> {
         let n = self.cfg.blocks.len();
         // Unique terminator predecessor, for walking inline chains.
         let mut term_pred = vec![usize::MAX; n];
-        for b in 0..n {
-            for s in self.cfg.blocks[b].terminator.successors() {
+        for (b, block) in self.cfg.blocks.iter().enumerate() {
+            for s in block.terminator.successors() {
                 term_pred[s] = b;
             }
         }

@@ -619,8 +619,8 @@ impl Context<'_> {
         // Unique terminator predecessor, for walking inline chains
         // (inline blocks have exactly one, and it is a terminator edge).
         let mut term_pred = vec![usize::MAX; n];
-        for b in 0..n {
-            for s in cfg.blocks[b].terminator.successors() {
+        for (b, block) in cfg.blocks.iter().enumerate() {
+            for s in block.terminator.successors() {
                 term_pred[s] = b;
             }
         }
